@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Liquid Glass iOS Calculator</title>
+  <style>
+    :root{
+      --bg1:#0b1220;
+      --bg2:#171a2a;
+      --glass: rgba(255,255,255,.12);
+      --glass2: rgba(255,255,255,.08);
+      --stroke: rgba(255,255,255,.22);
+      --shadow: rgba(0,0,0,.45);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.72);
+
+      --opStroke: rgba(255,179,64,.55);
+      --fnStroke: rgba(255,255,255,.24);
+      --numStroke: rgba(255,255,255,.18);
+      --dangerStroke: rgba(255,105,97,.55);
+
+      --hGlow: rgba(255,255,255,.22);
+    }
+
+    *{ box-sizing:border-box; }
+    html, body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display",
+                   "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial;
+      color: var(--text);
+      overflow:hidden;
+      background: radial-gradient(1200px 700px at 20% 15%, #2a7fff33 0%, transparent 60%),
+                  radial-gradient(900px 600px at 80% 30%, #ff2d5530 0%, transparent 60%),
+                  radial-gradient(1000px 700px at 55% 85%, #ffd60a26 0%, transparent 60%),
+                  linear-gradient(180deg, var(--bg1), var(--bg2));
+      display:grid;
+      place-items:center;
+    }
+
+    .blob{
+      position:absolute;
+      width:420px; height:420px;
+      filter: blur(24px);
+      opacity:.55;
+      border-radius: 42% 58% 62% 38% / 45% 45% 55% 55%;
+      animation: float 10s ease-in-out infinite;
+      pointer-events:none;
+      mix-blend-mode: screen;
+    }
+    .b1{ left:-120px; top:-90px; background: radial-gradient(circle at 30% 30%, #64d2ff, transparent 65%); }
+    .b2{ right:-140px; top:80px; background: radial-gradient(circle at 40% 40%, #ff2d55, transparent 68%); animation-delay:-3s; }
+    .b3{ left:60px; bottom:-160px; background: radial-gradient(circle at 45% 45%, #ffd60a, transparent 70%); animation-delay:-6s; }
+    @keyframes float{
+      0%,100%{ transform: translate3d(0,0,0) scale(1); }
+      50%{ transform: translate3d(22px,-18px,0) scale(1.05); }
+    }
+
+    .calc{
+      width:min(380px, 92vw);
+      padding:18px;
+      border-radius: 34px;
+      background: linear-gradient(135deg, var(--glass), var(--glass2));
+      border: 1px solid var(--stroke);
+      box-shadow:
+        0 22px 60px var(--shadow),
+        inset 0 1px 0 rgba(255,255,255,.25);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      position:relative;
+      overflow:hidden;
+    }
+
+    .calc:before{
+      content:"";
+      position:absolute;
+      inset:-40% -20% auto -20%;
+      height:55%;
+      background: radial-gradient(closest-side at 40% 40%,
+        rgba(255,255,255,.38), rgba(255,255,255,.10) 55%, transparent 70%);
+      transform: rotate(-8deg);
+      pointer-events:none;
+    }
+
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:6px 4px 10px 6px;
+      user-select:none;
+    }
+    .pill{
+      display:flex;
+      gap:6px;
+      align-items:center;
+      padding:6px 10px;
+      border-radius:999px;
+      background: rgba(255,255,255,.10);
+      border:1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size:12px;
+      color: var(--muted);
+      cursor:pointer;
+      transition: transform .12s ease;
+    }
+    .pill:active{ transform: scale(.98); }
+    .dot{
+      width:8px; height:8px; border-radius:50%;
+      background: rgba(255,255,255,.75);
+      box-shadow: 0 0 12px rgba(255,255,255,.35);
+    }
+
+    .display{
+      padding: 12px 10px 16px 10px;
+      text-align:right;
+      border-radius: 24px;
+      background: rgba(0,0,0,.18);
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      position:relative;
+      transform: translateZ(0);
+    }
+    .expr{
+      min-height: 20px;
+      font-size: 14px;
+      color: rgba(255,255,255,.65);
+      letter-spacing:.2px;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .value{
+      margin-top:6px;
+      font-size: 46px;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      letter-spacing:-.8px;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+
+    .grid{
+      margin-top:14px;
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:12px;
+    }
+
+    /* === HAPTIC-LIKE MICRO ANIMATION CORE === */
+    .btn{
+      appearance:none;
+      border:1px solid var(--numStroke);
+      background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.08));
+      color: var(--text);
+      border-radius: 999px;
+      height: 64px;
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing:.2px;
+      box-shadow:
+        0 10px 22px rgba(0,0,0,.22),
+        inset 0 1px 0 rgba(255,255,255,.25);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      cursor:pointer;
+      user-select:none;
+      touch-action: manipulation;
+      position:relative;
+      overflow:hidden;
+      transform: translateZ(0);
+      transition:
+        transform .11s cubic-bezier(.2,.9,.2,1),
+        filter .12s ease,
+        box-shadow .18s ease;
+      will-change: transform, filter;
+    }
+
+    .btn:before{
+      content:"";
+      position:absolute;
+      inset:-40% -40%;
+      background: radial-gradient(circle at 30% 30%,
+        rgba(255,255,255,.35), transparent 55%);
+      opacity:.30;
+      transform: translate3d(-10px,-10px,0);
+      pointer-events:none;
+    }
+
+    /* Press down (like haptic click) */
+    .btn.is-press{
+      transform: scale(.975);
+      filter: brightness(1.07);
+      box-shadow:
+        0 6px 14px rgba(0,0,0,.20),
+        inset 0 1px 0 rgba(255,255,255,.26);
+    }
+
+    /* Spring back / pop */
+    .btn.is-pop{
+      animation: pop .18s cubic-bezier(.2, 1.2, .2, 1);
+    }
+    @keyframes pop{
+      0%{ transform: scale(.975); }
+      60%{ transform: scale(1.02); }
+      100%{ transform: scale(1); }
+    }
+
+    /* Soft ring flash */
+    .btn.is-flash{
+      animation: flash .20s ease-out;
+    }
+    @keyframes flash{
+      0%{ box-shadow: 0 10px 22px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 0 rgba(255,255,255,.0); }
+      60%{ box-shadow: 0 10px 22px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 10px var(--hGlow); }
+      100%{ box-shadow: 0 10px 22px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 14px rgba(255,255,255,0); }
+    }
+
+    /* Ripple */
+    .ripple{
+      position:absolute;
+      border-radius:999px;
+      transform: translate(-50%,-50%) scale(0);
+      background: radial-gradient(circle, rgba(255,255,255,.35), rgba(255,255,255,0) 70%);
+      pointer-events:none;
+      animation: ripple .35s ease-out forwards;
+      mix-blend-mode: screen;
+    }
+    @keyframes ripple{
+      to{ transform: translate(-50%,-50%) scale(1); opacity:0; }
+    }
+
+    .btn.fn{
+      background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.10));
+      border-color: var(--fnStroke);
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .btn.op{
+      background: linear-gradient(180deg, rgba(255,170,40,.92), rgba(255,149,0,.70));
+      border-color: var(--opStroke);
+      color: rgba(20,14,8,.96);
+      font-weight: 800;
+    }
+    .btn.danger{
+      background: linear-gradient(180deg, rgba(255,105,97,.92), rgba(255,59,48,.70));
+      border-color: var(--dangerStroke);
+      color: rgba(20,10,10,.96);
+      font-weight: 800;
+    }
+
+    .btn.wide{
+      grid-column: span 2;
+      text-align:left;
+      padding-left: 26px;
+    }
+
+    .hint{
+      margin-top:12px;
+      font-size: 12px;
+      color: rgba(255,255,255,.55);
+      text-align:center;
+      user-select:none;
+    }
+
+    .btn:focus-visible{
+      outline: none;
+      box-shadow:
+        0 0 0 3px rgba(255,255,255,.18),
+        0 12px 26px rgba(0,0,0,.24),
+        inset 0 1px 0 rgba(255,255,255,.25);
+    }
+
+    /* Display “micro haptic” when value changes */
+    .display.bump{
+      animation: bump .14s cubic-bezier(.2,1.1,.2,1);
+    }
+    @keyframes bump{
+      0%{ transform: scale(1); }
+      60%{ transform: scale(1.012); }
+      100%{ transform: scale(1); }
+    }
+
+    /* Error shake */
+    .display.shake{
+      animation: shake .28s ease-in-out;
+    }
+    @keyframes shake{
+      0%,100%{ transform: translateX(0); }
+      20%{ transform: translateX(-6px); }
+      40%{ transform: translateX(6px); }
+      60%{ transform: translateX(-4px); }
+      80%{ transform: translateX(4px); }
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      .blob, .btn, .display, .ripple{ animation:none !important; transition:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+
+  <main class="calc" aria-label="Kalkulator Liquid Glass">
+    <div class="topbar">
+      <div class="pill" id="brandPill"><span class="dot"></span> Liquid Glass</div>
+      <div class="pill" id="modePill">DEG</div>
+    </div>
+
+    <section class="display" id="display" aria-live="polite">
+      <div class="expr" id="expr"></div>
+      <div class="value" id="value">0</div>
+    </section>
+
+    <section class="grid" aria-label="Tombol kalkulator">
+      <button class="btn fn danger" data-action="ac">AC</button>
+      <button class="btn fn" data-action="sign">±</button>
+      <button class="btn fn" data-action="percent">%</button>
+      <button class="btn op" data-op="÷">÷</button>
+
+      <button class="btn" data-num="7">7</button>
+      <button class="btn" data-num="8">8</button>
+      <button class="btn" data-num="9">9</button>
+      <button class="btn op" data-op="×">×</button>
+
+      <button class="btn" data-num="4">4</button>
+      <button class="btn" data-num="5">5</button>
+      <button class="btn" data-num="6">6</button>
+      <button class="btn op" data-op="-">-</button>
+
+      <button class="btn" data-num="1">1</button>
+      <button class="btn" data-num="2">2</button>
+      <button class="btn" data-num="3">3</button>
+      <button class="btn op" data-op="+">+</button>
+
+      <button class="btn wide" data-num="0">0</button>
+      <button class="btn" data-action="dot">.</button>
+      <button class="btn op" data-action="eq">=</button>
+    </section>
+
+    <div class="hint">Keyboard: 0-9, + - * /, Enter, Backspace, Esc</div>
+  </main>
+
+  <script>
+    const exprEl = document.getElementById('expr');
+    const valueEl = document.getElementById('value');
+    const displayEl = document.getElementById('display');
+    const modePill = document.getElementById('modePill');
+    const brandPill = document.getElementById('brandPill');
+
+    let current = "0";
+    let previous = null;
+    let op = null;
+    let justEvaluated = false;
+
+    // Haptic-like feedback (real haptic on supported devices)
+    const haptic = (pattern = "light") => {
+      // Web Vibration API: not supported on iOS Safari, but works on many Android browsers
+      if (!("vibrate" in navigator)) return;
+      if (pattern === "light") navigator.vibrate(8);
+      else if (pattern === "medium") navigator.vibrate(14);
+      else if (pattern === "error") navigator.vibrate([10, 30, 10]);
+    };
+
+    const microBump = () => {
+      displayEl.classList.remove("bump");
+      // force reflow
+      void displayEl.offsetWidth;
+      displayEl.classList.add("bump");
+    };
+
+    const microShake = () => {
+      displayEl.classList.remove("shake");
+      void displayEl.offsetWidth;
+      displayEl.classList.add("shake");
+      haptic("error");
+    };
+
+    const format = (s) => {
+      if (s === "Error") return "Error";
+      if (!isFinite(Number(s))) return "Error";
+      const n = Number(s);
+      const abs = Math.abs(n);
+      if (abs >= 1e12 || (abs > 0 && abs < 1e-9)) {
+        return n.toExponential(8).replace(/\.?0+e/, "e");
+      }
+      const parts = s.split(".");
+      const intPart = Number(parts[0]).toLocaleString("en-US");
+      if (parts.length === 1) return intPart;
+      return intPart + "." + parts[1].slice(0, 10);
+    };
+
+    const updateDisplay = (bump = false) => {
+      const expr = [
+        previous !== null ? format(String(previous)) : "",
+        op ? op : ""
+      ].filter(Boolean).join(" ");
+      exprEl.textContent = expr;
+      valueEl.textContent = format(current);
+      if (bump) microBump();
+    };
+
+    const clearAll = () => {
+      current = "0";
+      previous = null;
+      op = null;
+      justEvaluated = false;
+      updateDisplay(true);
+      haptic("medium");
+    };
+
+    const inputNum = (d) => {
+      if (justEvaluated && !op) {
+        current = "0";
+        justEvaluated = false;
+      }
+      if (current === "0") current = d;
+      else current += d;
+      updateDisplay(true);
+      haptic("light");
+    };
+
+    const inputDot = () => {
+      if (justEvaluated && !op) {
+        current = "0";
+        justEvaluated = false;
+      }
+      if (!current.includes(".")) current += ".";
+      updateDisplay(true);
+      haptic("light");
+    };
+
+    const setOp = (newOp) => {
+      if (op && previous !== null && !justEvaluated) {
+        evaluate();
+      }
+      previous = Number(current);
+      op = newOp;
+      justEvaluated = false;
+      current = "0";
+      updateDisplay(false);
+      haptic("light");
+    };
+
+    const toggleSign = () => {
+      if (current === "0") return;
+      if (current.startsWith("-")) current = current.slice(1);
+      else current = "-" + current;
+      updateDisplay(true);
+      haptic("light");
+    };
+
+    const percent = () => {
+      const n = Number(current);
+      current = String(n / 100);
+      updateDisplay(true);
+      haptic("light");
+    };
+
+    const evaluate = () => {
+      if (op === null || previous === null) return;
+      const a = Number(previous);
+      const b = Number(current);
+
+      let result;
+      if (op === "+") result = a + b;
+      else if (op === "-") result = a - b;
+      else if (op === "×") result = a * b;
+      else if (op === "÷") result = (b === 0) ? "Error" : (a / b);
+
+      current = String(result);
+      previous = null;
+      op = null;
+      justEvaluated = true;
+
+      if (current === "Error") {
+        updateDisplay(false);
+        microShake();
+      } else {
+        updateDisplay(true);
+        haptic("medium");
+      }
+    };
+
+    // Ripple + press/pop animation helper
+    const attachHaptics = (btn) => {
+      const pressOn = () => btn.classList.add("is-press");
+      const pressOff = () => btn.classList.remove("is-press");
+
+      const pop = () => {
+        btn.classList.remove("is-pop");
+        void btn.offsetWidth;
+        btn.classList.add("is-pop");
+      };
+
+      const flash = () => {
+        btn.classList.remove("is-flash");
+        void btn.offsetWidth;
+        btn.classList.add("is-flash");
+      };
+
+      const ripple = (evt) => {
+        const rect = btn.getBoundingClientRect();
+        const x = (evt?.clientX ?? (rect.left + rect.width/2)) - rect.left;
+        const y = (evt?.clientY ?? (rect.top + rect.height/2)) - rect.top;
+
+        const size = Math.max(rect.width, rect.height) * 1.8;
+        const r = document.createElement("span");
+        r.className = "ripple";
+        r.style.width = r.style.height = size + "px";
+        r.style.left = x + "px";
+        r.style.top = y + "px";
+        btn.appendChild(r);
+        r.addEventListener("animationend", () => r.remove(), { once:true });
+      };
+
+      btn.addEventListener("pointerdown", (e) => {
+        pressOn();
+        ripple(e);
+      }, { passive:true });
+
+      btn.addEventListener("pointerup", () => {
+        pressOff();
+        pop();
+        flash();
+      }, { passive:true });
+
+      btn.addEventListener("pointercancel", pressOff, { passive:true });
+      btn.addEventListener("pointerleave", pressOff, { passive:true });
+    };
+
+    document.querySelectorAll("button.btn").forEach(btn => {
+      attachHaptics(btn);
+
+      btn.addEventListener("click", () => {
+        const n = btn.dataset.num;
+        const o = btn.dataset.op;
+        const action = btn.dataset.action;
+
+        if (n !== undefined) return inputNum(n);
+        if (o !== undefined) return setOp(o);
+
+        if (action === "ac") return clearAll();
+        if (action === "sign") return toggleSign();
+        if (action === "percent") return percent();
+        if (action === "dot") return inputDot();
+        if (action === "eq") return evaluate();
+      });
+    });
+
+    // Keyboard support
+    window.addEventListener("keydown", (e) => {
+      const k = e.key;
+      if (k >= "0" && k <= "9") return inputNum(k);
+      if (k === ".") return inputDot();
+      if (k === "Escape") return clearAll();
+      if (k === "Backspace") {
+        if (justEvaluated && !op) { current = "0"; justEvaluated = false; return updateDisplay(true); }
+        if (current.length <= 1 || (current.length === 2 && current.startsWith("-"))) current = "0";
+        else current = current.slice(0, -1);
+        updateDisplay(true);
+        haptic("light");
+        return;
+      }
+      if (k === "Enter" || k === "=") return evaluate();
+      if (k === "+") return setOp("+");
+      if (k === "-") return setOp("-");
+      if (k === "*" ) return setOp("×");
+      if (k === "/" ) return setOp("÷");
+    });
+
+    // Tiny UI toggle
+    let deg = true;
+    modePill.addEventListener("click", () => {
+      deg = !deg;
+      modePill.textContent = deg ? "DEG" : "RAD";
+      haptic("light");
+    });
+    brandPill.addEventListener("click", () => haptic("light"));
+
+    updateDisplay(false);
+  </script>
+</body>
+</html>
